@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-AI Dev</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--bd:#ddd;--ac:#4f46e5;--card:#f6f6f8;--ok:#15803d;--bad:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#eee;--mut:#9a9a9a;--bd:#333;--ac:#818cf8;--card:#1f1f23;--ok:#4ade80;--bad:#f87171}}
+*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:960px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}.mut{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin:14px 0}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px}
+textarea{min-height:90px;resize:vertical}label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+button{font:inherit;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;background:var(--ac);color:#fff}
+button.sec{background:transparent;color:var(--fg);border:1px solid var(--bd)}button.bad{background:var(--bad)}button.ok{background:var(--ok);color:#000}
+button:disabled{opacity:.5}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+pre{background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;font-size:12.5px;max-height:320px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--bd);font-size:12px}
+details{margin:6px 0}summary{cursor:pointer}a{color:var(--ac)}
+</style></head><body>
+<h1>Multi-AI Dev</h1>
+<p class="mut">Requirements → Plan → Code → Review → your approval → Pull Request</p>
+
+<div class="card">
+  <h2>New task</h2>
+  <label>GitHub repo (owner/name)</label><input id="repo" placeholder="acme/my-app">
+  <label>What should be built or changed?</label><textarea id="prompt" placeholder="e.g. Add dark mode toggle that remembers the user's choice"></textarea>
+  <div class="row" style="margin-top:12px"><button id="go">Start</button><span id="err" style="color:var(--bad)"></span></div>
+</div>
+
+<div id="run" class="card" hidden>
+  <div class="row"><h2 style="margin:0">Progress</h2><span id="status" class="badge"></span></div>
+  <pre id="log"></pre>
+  <details><summary>Detailed requirements</summary><pre id="reqs"></pre></details>
+  <details><summary>Plan</summary><pre id="plan"></pre></details>
+</div>
+
+<div id="approve" class="card" hidden style="border-color:var(--ac)">
+  <h2>Approval needed before PR</h2>
+  <b id="title"></b><p id="summary"></p>
+  <div id="risks"></div>
+  <h2 style="margin-top:14px">Files (<span id="count"></span>)</h2><div id="files"></div>
+  <label>Feedback (optional). Fill this in to ask for changes instead of approving</label>
+  <textarea id="fb" style="min-height:60px"></textarea>
+  <div class="row" style="margin-top:12px">
+    <button class="ok" id="yes">Approve &amp; create PR</button>
+    <button class="sec" id="revise">Request changes</button>
+    <button class="bad" id="no">Reject</button>
+  </div>
+</div>
+<div id="done" class="card" hidden></div>
+
+<details class="card" id="setup"><summary><b>Agents &amp; models</b> <span class="mut">(OpenRouter model + instructions per agent)</span></summary>
+  <datalist id="models"></datalist><div id="agents"></div>
+  <div class="row" style="margin-top:12px"><button id="save">Save agents</button><span id="saved" class="mut"></span></div>
+</details>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api = async (url, method = 'GET', body) => {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+};
+let cfg, runId, timer;
+
+(async () => {
+  cfg = await api('/api/config');
+  $('repo').value = cfg.repo;
+  $('agents').innerHTML = Object.entries(cfg.agents).map(([k, a]) => `
+    <div style="margin-top:14px"><b>${esc(a.label)}</b>
+    <label>Model</label><input data-k="${k}" data-f="model" list="models" value="${esc(a.model)}">
+    <label>Instructions</label><textarea data-k="${k}" data-f="instructions" style="min-height:120px">${esc(a.instructions)}</textarea></div>`).join('');
+  api('/api/models').then(m => $('models').innerHTML = m.map(x => `<option value="${esc(x)}">`).join(''));
+})();
+
+$('save').onclick = async () => {
+  document.querySelectorAll('#agents [data-k]').forEach(e => cfg.agents[e.dataset.k][e.dataset.f] = e.value);
+  cfg.repo = $('repo').value;
+  await api('/api/config', 'PUT', cfg); $('saved').textContent = 'Saved'; setTimeout(() => $('saved').textContent = '', 2000);
+};
+
+$('go').onclick = async () => {
+  $('err').textContent = '';
+  try {
+    cfg.repo = $('repo').value; api('/api/config', 'PUT', cfg);
+    ({ id: runId } = await api('/api/runs', 'POST', { repo: $('repo').value.trim(), prompt: $('prompt').value }));
+    $('run').hidden = false; $('approve').hidden = true; $('done').hidden = true; poll();
+  } catch (e) { $('err').textContent = e.message; }
+};
+
+function poll() { clearInterval(timer); tick(); timer = setInterval(tick, 1500); }
+async function tick() {
+  const r = await api('/api/runs/' + runId);
+  $('status').textContent = r.status.replace('_', ' ');
+  $('log').textContent = r.log.join('\n');
+  $('reqs').textContent = r.requirements || '…';
+  $('plan').textContent = r.plan ? JSON.stringify(r.plan, null, 2) : '…';
+  $('approve').hidden = r.status !== 'awaiting_approval';
+  if (r.status === 'awaiting_approval' && r.review) {
+    $('title').textContent = r.review.title; $('summary').textContent = r.review.summary;
+    $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + r.review.risks.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
+    $('count').textContent = r.changes.length;
+    $('files').innerHTML = r.changes.map(f => `<details><summary><code>${esc(f.path)}</code></summary><pre>${esc(f.content)}</pre></details>`).join('');
+  }
+  if (['done', 'failed', 'rejected', 'awaiting_approval'].includes(r.status)) clearInterval(timer);
+  if (r.status === 'done') { $('done').hidden = false; $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`; }
+}
+const act = (path, body) => async () => { $('approve').querySelectorAll('button').forEach(b => b.disabled = true);
+  try { await api(`/api/runs/${runId}/${path}`, 'POST', body?.()); } catch (e) { alert(e.message); }
+  $('approve').querySelectorAll('button').forEach(b => b.disabled = false); $('fb').value = ''; poll(); };
+$('yes').onclick = act('approve');
+$('no').onclick = act('reject', () => ({}));
+$('revise').onclick = () => $('fb').value.trim() ? act('reject', () => ({ feedback: $('fb').value }))() : alert('Write what to change first.');
+</script></body></html>
