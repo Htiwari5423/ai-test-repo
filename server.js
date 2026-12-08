@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import path from 'path';
 import crypto from 'crypto';
 
 const { OPENROUTER_API_KEY, GITHUB_TOKEN, PORT = 3000 } = process.env;
@@ -9,6 +10,16 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.static('public'));
 
 const J = 'Respond with ONLY valid JSON. No markdown fences, no commentary.';
+const RUNS_DIR = 'runs';
+const STAGE_KEYS = ['requirements', 'planner', 'developer', 'reviewer', 'approval'];
+const STAGE_LABELS = {
+  requirements: 'Requirements Analyst',
+  planner: 'Planner / Architect',
+  developer: 'Developer',
+  reviewer: 'Reviewer',
+  approval: 'Approval'
+};
+
 const DEFAULTS = {
   repo: '',
   agents: {
@@ -31,6 +42,17 @@ const DEFAULTS = {
   }
 };
 
+function defaultStages() {
+  return STAGE_KEYS.map(key => ({
+    key,
+    label: STAGE_LABELS[key],
+    model: key === 'approval' ? '' : DEFAULTS.agents[key].model,
+    status: 'pending',
+    startedAt: null,
+    endedAt: null
+  }));
+}
+
 const CFG = 'config.json';
 const loadCfg = () => {
   const s = fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')) : {};
@@ -39,7 +61,42 @@ const loadCfg = () => {
   return { repo: s.repo ?? '', agents };
 };
 
-async function llm(role, content) {
+function stageOf(run, key) { return run.stages && run.stages.find(s => s.key === key); }
+
+function saveRun(run) {
+  fs.mkdirSync(RUNS_DIR, { recursive: true });
+  fs.writeFileSync(path.join(RUNS_DIR, `${run.id}.json`), JSON.stringify(run, null, 2), 'utf8');
+}
+
+function loadRuns() {
+  try { fs.mkdirSync(RUNS_DIR, { recursive: true }); } catch {}
+  try {
+    for (const f of fs.readdirSync(RUNS_DIR).filter(f => f.endsWith('.json'))) {
+      try {
+        const run = JSON.parse(fs.readFileSync(path.join(RUNS_DIR, f), 'utf8'));
+        if (run && run.id) runs[run.id] = run;
+      } catch { /* ignore corrupt run files */ }
+    }
+  } catch {}
+}
+
+function stageStarted(run, key) {
+  const st = stageOf(run, key);
+  if (st) { st.status = 'running'; st.startedAt = new Date().toISOString(); st.endedAt = null; }
+  saveRun(run);
+}
+function stageDone(run, key, usage) {
+  const st = stageOf(run, key);
+  if (st) { st.status = 'done'; st.endedAt = new Date().toISOString(); if (usage) st.usage = usage; }
+  saveRun(run);
+}
+function stageFailed(run, key) {
+  const st = stageOf(run, key);
+  if (st) { st.status = 'failed'; st.endedAt = new Date().toISOString(); }
+  saveRun(run);
+}
+
+async function llm(run, role, content) {
   const a = loadCfg().agents[role];
   const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
@@ -48,6 +105,12 @@ async function llm(role, content) {
   });
   const j = await r.json();
   if (!r.ok) throw new Error(`OpenRouter (${a.model}): ${j.error?.message || r.statusText}`);
+  const usage = j.usage;
+  if (run && usage && typeof usage.prompt_tokens === 'number' && typeof usage.completion_tokens === 'number') {
+    const st = stageOf(run, role);
+    if (st) st.usage = { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens };
+    saveRun(run);
+  }
   return j.choices[0].message.content;
 }
 const asJson = t => JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
@@ -67,6 +130,7 @@ async function gh(path, opts = {}, raw = false) {
 const runs = {};
 const say = (run, msg) => run.log.push(`${new Date().toLocaleTimeString()}  ${msg}`);
 const safePath = p => typeof p === 'string' && p && !p.startsWith('/') && !p.includes('..');
+loadRuns();
 
 async function start(run) {
   try {
@@ -78,17 +142,28 @@ async function start(run) {
       .map(x => x.path).slice(0, 500);
     say(run, `Repo ${run.repo} (${run.base}), ${run.paths.length} files indexed`);
 
+    if (run.status === 'cancelled') return;
     say(run, `Requirements agent working…`);
-    run.requirements = await llm('requirements', `User request:\n${run.prompt}\n\nRepo files:\n${run.paths.join('\n')}`);
+    stageStarted(run, 'requirements');
+    run.requirements = await llm(run, 'requirements', `User request:\n${run.prompt}\n\nRepo files:\n${run.paths.join('\n')}`);
+    if (run.status === 'cancelled') return;
+    stageDone(run, 'requirements');
 
+    if (run.status === 'cancelled') return;
     say(run, `Planner working…`);
-    run.plan = asJson(await llm('planner',
+    stageStarted(run, 'planner');
+    run.plan = asJson(await llm(run, 'planner',
       `Requirements:\n${run.requirements}\n\nRepo files:\n${run.paths.join('\n')}\n\nReturn: {"summary":"","steps":["..."],"files":[{"path":"","action":"create|modify","why":""}]}`));
+    if (run.status === 'cancelled') return;
+    stageDone(run, 'planner');
+
+    if (run.status === 'cancelled') return;
     await develop(run);
-  } catch (e) { run.status = 'failed'; say(run, 'ERROR: ' + e.message); }
+  } catch (e) { run.status = 'failed'; say(run, 'ERROR: ' + e.message); saveRun(run); }
 }
 
 async function develop(run, feedback = '') {
+  if (run.status === 'cancelled') return;
   run.status = 'running';
   const files = [];
   for (const f of run.plan.files.slice(0, 15)) {
@@ -100,11 +175,14 @@ async function develop(run, feedback = '') {
     files.push({ path: f.path, current });
   }
   say(run, feedback ? 'Developer revising based on your feedback…' : 'Developer writing code…');
-  const out = asJson(await llm('developer',
+  stageStarted(run, 'developer');
+  const out = asJson(await llm(run, 'developer',
     `Requirements:\n${run.requirements}\n\nPlan:\n${JSON.stringify(run.plan)}\n\nCurrent files:\n` +
     files.map(f => `--- ${f.path} ---\n${f.current ?? '(new file)'}`).join('\n') +
     (feedback ? `\n\nThe approver asked for changes:\n${feedback}\n\nYour previous attempt:\n${JSON.stringify(run.changes)}` : '') +
     `\n\nReturn: {"files":[{"path":"","content":""}]}`));
+  if (run.status === 'cancelled') return;
+  stageDone(run, 'developer');
   const currentByPath = Object.fromEntries(files.map(f => [f.path, f.current]));
   run.changes = out.files.filter(f => safePath(f.path) && typeof f.content === 'string').map(f => ({
     path: f.path,
@@ -113,10 +191,16 @@ async function develop(run, feedback = '') {
   }));
 
   say(run, 'Reviewer checking…');
-  run.review = asJson(await llm('reviewer',
+  stageStarted(run, 'reviewer');
+  run.review = asJson(await llm(run, 'reviewer',
     `Requirements:\n${run.requirements}\n\nProposed files:\n` + run.changes.map(f => `--- ${f.path} ---\n${f.content}`).join('\n') +
     `\n\nReturn: {"title":"","summary":"","risks":["..."]}`));
+  if (run.status === 'cancelled') return;
+  stageDone(run, 'reviewer');
   run.status = 'awaiting_approval';
+  const appr = stageOf(run, 'approval');
+  if (appr) { appr.status = 'running'; appr.startedAt = new Date().toISOString(); appr.endedAt = null; }
+  saveRun(run);
   say(run, 'Waiting for your approval');
 }
 
@@ -144,31 +228,60 @@ app.get('/api/models', async (_, res) => {
   catch { res.json([]); }
 });
 
+app.get('/api/runs', (_, res) => {
+  const list = Object.values(runs).map(r => ({
+    id: r.id, repo: r.repo, prompt: r.prompt, status: r.status, createdAt: r.createdAt, prUrl: r.prUrl
+  }));
+  res.json(list);
+});
+
 app.post('/api/runs', (req, res) => {
   const { prompt, repo } = req.body;
   if (!prompt || !/^[\w.-]+\/[\w.-]+$/.test(repo || '')) return res.status(400).json({ error: 'Need a prompt and repo as owner/name' });
   if (!OPENROUTER_API_KEY || !GITHUB_TOKEN) return res.status(400).json({ error: 'Set OPENROUTER_API_KEY and GITHUB_TOKEN in .env' });
-  const run = { id: crypto.randomUUID(), prompt, repo, status: 'running', log: [] };
-  runs[run.id] = run; start(run); res.json({ id: run.id });
+  const run = { id: crypto.randomUUID(), prompt, repo, status: 'running', createdAt: new Date().toISOString(), log: [], stages: defaultStages() };
+  runs[run.id] = run;
+  saveRun(run);
+  start(run);
+  res.json({ id: run.id });
 });
 app.get('/api/runs/:id', (req, res) => {
   const { paths, ...run } = runs[req.params.id] || {};
   run.id ? res.json(run) : res.status(404).json({ error: 'not found' });
 });
+app.post('/api/runs/:id/cancel', (req, res) => {
+  const run = runs[req.params.id];
+  if (!run) return res.status(404).json({ error: 'not found' });
+  run.status = 'cancelled';
+  saveRun(run);
+  res.json({ ok: true });
+});
 app.post('/api/runs/:id/approve', async (req, res) => {
   const run = runs[req.params.id];
   if (run?.status !== 'awaiting_approval') return res.status(400).json({ error: 'Not awaiting approval' });
-  run.status = 'creating_pr'; say(run, 'Approved. Creating branch and PR…');
+  run.status = 'creating_pr';
+  const appr = stageOf(run, 'approval');
+  if (appr) { appr.status = 'done'; appr.endedAt = new Date().toISOString(); }
+  saveRun(run);
+  say(run, 'Approved. Creating branch and PR…');
   try { await openPR(run); run.status = 'done'; say(run, 'PR created: ' + run.prUrl); }
   catch (e) { run.status = 'failed'; say(run, 'ERROR: ' + e.message); }
+  saveRun(run);
   res.json({ ok: true });
 });
 app.post('/api/runs/:id/reject', (req, res) => {
   const run = runs[req.params.id];
   if (run?.status !== 'awaiting_approval') return res.status(400).json({ error: 'Not awaiting approval' });
   const fb = (req.body.feedback || '').trim();
-  if (!fb) { run.status = 'rejected'; say(run, 'Rejected. No PR created.'); return res.json({ ok: true }); }
-  develop(run, fb).catch(e => { run.status = 'failed'; say(run, 'ERROR: ' + e.message); });
+  if (!fb) {
+    run.status = 'rejected';
+    const appr = stageOf(run, 'approval');
+    if (appr) { appr.status = 'failed'; appr.endedAt = new Date().toISOString(); }
+    say(run, 'Rejected. No PR created.');
+    saveRun(run);
+    return res.json({ ok: true });
+  }
+  develop(run, fb).catch(e => { run.status = 'failed'; say(run, 'ERROR: ' + e.message); saveRun(run); });
   res.json({ ok: true });
 });
 
