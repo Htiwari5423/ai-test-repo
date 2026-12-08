@@ -68,6 +68,7 @@ col.diff-ln-col{width:26px}
 </details>
 
 <script>
+const RUN_ID_KEY = 'currentRunId';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const api = async (url, method = 'GET', body) => {
@@ -75,6 +76,14 @@ const api = async (url, method = 'GET', body) => {
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
 };
 let cfg, runId, timer;
+
+function setCurrentRunId(id) {
+  runId = id;
+  try { localStorage.setItem(RUN_ID_KEY, id); } catch {}
+}
+function getCurrentRunId() {
+  try { return localStorage.getItem(RUN_ID_KEY); } catch { return null; }
+}
 
 function diffLines(oldLines, newLines) {
   const m = oldLines.length, n = newLines.length;
@@ -168,6 +177,12 @@ function renderDiff(path, original, newContent) {
     <label>Model</label><input data-k="${k}" data-f="model" list="models" value="${esc(a.model)}">
     <label>Instructions</label><textarea data-k="${k}" data-f="instructions" style="min-height:120px">${esc(a.instructions)}</textarea></div>`).join('');
   api('/api/models').then(m => $('models').innerHTML = m.map(x => `<option value="${esc(x)}">`).join(''));
+  const saved = getCurrentRunId();
+  if (saved) {
+    runId = saved;
+    $('run').hidden = false;
+    poll();
+  }
 })();
 
 $('save').onclick = async () => {
@@ -181,26 +196,32 @@ $('go').onclick = async () => {
   try {
     cfg.repo = $('repo').value; api('/api/config', 'PUT', cfg);
     ({ id: runId } = await api('/api/runs', 'POST', { repo: $('repo').value.trim(), prompt: $('prompt').value }));
+    setCurrentRunId(runId);
     $('run').hidden = false; $('approve').hidden = true; $('done').hidden = true; poll();
   } catch (e) { $('err').textContent = e.message; }
 };
 
 function poll() { clearInterval(timer); tick(); timer = setInterval(tick, 1500); }
 async function tick() {
-  const r = await api('/api/runs/' + runId);
-  $('status').textContent = r.status.replace('_', ' ');
-  $('log').textContent = r.log.join('\n');
-  $('reqs').textContent = r.requirements || '…';
-  $('plan').textContent = r.plan ? JSON.stringify(r.plan, null, 2) : '…';
-  $('approve').hidden = r.status !== 'awaiting_approval';
-  if (r.status === 'awaiting_approval' && r.review) {
-    $('title').textContent = r.review.title; $('summary').textContent = r.review.summary;
-    $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + r.review.risks.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
-    $('count').textContent = r.changes.length;
-    $('files').innerHTML = r.changes.map(f => renderDiff(f.path, f.original_content, f.content)).join('');
+  try {
+    const r = await api('/api/runs/' + runId);
+    $('status').textContent = r.status.replace('_', ' ');
+    $('log').textContent = r.log.join('\n');
+    $('reqs').textContent = r.requirements || '…';
+    $('plan').textContent = r.plan ? JSON.stringify(r.plan, null, 2) : '…';
+    $('approve').hidden = r.status !== 'awaiting_approval';
+    if (r.status === 'awaiting_approval' && r.review) {
+      $('title').textContent = r.review.title; $('summary').textContent = r.review.summary;
+      $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + r.review.risks.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
+      $('count').textContent = r.changes.length;
+      $('files').innerHTML = r.changes.map(f => renderDiff(f.path, f.original_content, f.content)).join('');
+    }
+    if (['done', 'failed', 'rejected', 'cancelled', 'awaiting_approval'].includes(r.status)) clearInterval(timer);
+    if (r.status === 'done') { $('done').hidden = false; $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`; }
+  } catch (e) {
+    clearInterval(timer);
+    $('err').textContent = 'Run not found';
   }
-  if (['done', 'failed', 'rejected', 'awaiting_approval'].includes(r.status)) clearInterval(timer);
-  if (r.status === 'done') { $('done').hidden = false; $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`; }
 }
 const act = (path, body) => async () => { $('approve').querySelectorAll('button').forEach(b => b.disabled = true);
   try { await api(`/api/runs/${runId}/${path}`, 'POST', body?.()); } catch (e) { alert(e.message); }
