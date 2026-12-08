@@ -1,10 +1,35 @@
-# Multi-AI Dev
+# Agent Run UI
 
-Requirements agent -> Planner -> Developer -> Reviewer -> **your approval** -> branch + PR on GitHub.
+A small frontend for visualizing autonomous agent runs, backed by a minimal Express API.
 
-    npm install
-    cp .env.example .env   # add your keys
-    npm start              # http://localhost:3000 (Node 18+)
+## Requirements
 
-Open the Agents panel to change each agent's OpenRouter model and instructions. Config is saved to config.json.
-Keys stay on the server; the browser never sees them.
+- Node.js 18+
+
+## Installation
+
+```sh
+npm install
+```
+
+## Configuration
+
+Copy `.env.example` to `.env` and adjust if needed:
+
+```sh
+cp .env.example .env
+```
+
+## Run
+
+```sh
+npm start
+```
+
+Then open `http://localhost:3000` in your browser.
+
+## API
+
+- `POST /run` — start a new run with `{ repo, prompt }`
+- `GET /run/:id` — poll run status and log
+- `POST /act` — send `{ runId, action }` where action is `approve`, `revise`, or `reject`

@@ -1,232 +1,647 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Multi-AI Dev</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Run UI</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--bd:#ddd;--ac:#4f46e5;--card:#f6f6f8;--ok:#15803d;--bad:#b91c1c}
-@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#eee;--mut:#9a9a9a;--bd:#333;--ac:#818cf8;--card:#1f1f23;--ok:#4ade80;--bad:#f87171}}
-*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:960px;margin:0 auto;padding:20px}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}.mut{color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin:14px 0}
-input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px}
-textarea{min-height:90px;resize:vertical}label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-button{font:inherit;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;background:var(--ac);color:#fff}
-button.sec{background:transparent;color:var(--fg);border:1px solid var(--bd)}button.bad{background:var(--bad)}button.ok{background:var(--ok);color:#000}
-button:disabled{opacity:.5}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-pre{background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;font-size:12.5px;max-height:320px}
-.badge{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--bd);font-size:12px}
-details{margin:6px 0}summary{cursor:pointer}a{color:var(--ac)}
-.diff-file-block{margin:8px 0;border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:var(--card)}
-.diff-header{padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--card);font-size:12.5px;cursor:pointer;list-style:none}
-.diff-header code{font-size:12px;background:transparent;padding:0;color:inherit}
-.diff-wrap{overflow:auto;max-height:460px}
-table.diff-table{width:100%;border-collapse:collapse;table-layout:fixed}
-col.diff-ln-col{width:26px}
-.diff-ln{color:var(--mut);padding:0 6px;text-align:right;user-select:none;vertical-align:top;font-size:12px}
-.diff-line{display:table-row}
-.diff-cell{display:table-cell;padding:0 6px;white-space:pre-wrap;word-break:break-word;vertical-align:top;font-size:12.5px}
-.diff-line.context .diff-cell{opacity:.85}
-.diff-line.added .diff-cell{color:var(--ok);background:color-mix(in srgb, var(--ok) 14%, transparent);border-left:3px solid var(--ok)}
-.diff-line.removed .diff-cell{color:var(--bad);background:color-mix(in srgb, var(--bad) 14%, transparent);border-left:3px solid var(--bad)}
-.diff-marker{display:inline-block;min-width:12px;text-align:center;color:inherit}
-.diff-line.omitted td{color:var(--mut);text-align:center;padding:10px;font-size:12px;background:color-mix(in srgb, var(--fg) 6%, transparent)}
-</style></head><body>
-<h1>Multi-AI Dev</h1>
-<p class="mut">Requirements → Plan → Code → Review → your approval → Pull Request</p>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --border: #e2e8f0;
+    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    --radius: 12px;
+    --transition: 0.2s ease;
+    --font-stack: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif;
+    --running: #2563eb;
+    --awaiting: #d97706;
+    --done: #16a34a;
+    --failed: #dc2626;
+  }
+  [data-theme=\"dark\"] {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --border: #334155;
+    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.2);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-stack);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .header-inner {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .brand h1 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .brand p {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .theme-toggle {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: var(--transition);
+    margin-left: auto;
+  }
+  .theme-toggle:hover {
+    background: #f1f5f9;
+  }
+  [data-theme=\"dark\"] .theme-toggle:hover {
+    background: #334155;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 1.25rem;
+  }
+  .card h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  input, textarea, select {
+    width: 100%;
+    padding: 0.625rem 0.875rem;
+    font-family: inherit;
+    font-size: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    transition: var(--transition);
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.2);
+  }
+  textarea {
+    min-height: 120px;
+    resize: vertical;
+  }
+  button {
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    padding: 0.625rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  button:hover {
+    border-color: var(--accent-hover);
+    background: #f1f5f9;
+  }
+  [data-theme=\"dark\"] button:hover {
+    background: #334155;
+    border-color: var(--accent-hover);
+  }
+  button:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.2);
+    border-color: var(--accent-hover);
+  }
+  button.primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  button.primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  button.secondary {
+    background: var(--surface);
+  }
+  button.danger {
+    background: #fee2e2;
+    color: #dc2626;
+    border-color: #fecaca;
+  }
+  button.danger:hover {
+    background: #fecaca;
+  }
+  #err {
+    color: var(--failed);
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    min-height: 1.25rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge.running { background: #dbeafe; color: #1e40af; }
+  .badge.awaiting { background: #fef3c7; color: #92400e; }
+  .badge.done { background: #dcfce7; color: #166534; }
+  .badge.failed, .badge.rejected { background: #fee2e2; color: #991b1b; }
 
-<div class="card">
-  <h2>New task</h2>
-  <label>GitHub repo (owner/name)</label><input id="repo" placeholder="acme/my-app">
-  <label>What should be built or changed?</label><textarea id="prompt" placeholder="e.g. Add dark mode toggle that remembers the user's choice"></textarea>
-  <div class="row" style="margin-top:12px"><button id="go">Start</button><span id="err" style="color:var(--bad)"></span></div>
-</div>
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    position: relative;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .stepper::before {
+    content: \"\";
+    position: absolute;
+    left: 2.25rem;
+    right: 2.25rem;
+    top: 1.75rem;
+    height: 2px;
+    background: var(--border);
+    z-index: 0;
+  }
+  .step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+  }
+  .step .circle {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+  .step.done .circle { background: var(--done); color: white; border-color: var(--done); }
+  .step.running .circle { background: var(--running); color: white; border-color: var(--running); animation: spin 1s linear infinite; }
+  .step.failed .circle { background: var(--failed); color: white; border-color: var(--failed); }
+  .step .label {
+    font-size: 0.75rem;
+    text-align: center;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step.done .label, .step.running .label { color: var(--text); font-weight: 500; }
+  .step.done .circle::after { content: \"✓\"; }
+  .step.failed .circle::after { content: \"✕\"; }
+  .step.running .circle::after { content: \"\"; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-<div id="run" class="card" hidden>
-  <div class="row"><h2 style="margin:0">Progress</h2><span id="status" class="badge"></span></div>
-  <pre id="log"></pre>
-  <details><summary>Detailed requirements</summary><pre id="reqs"></pre></details>
-  <details><summary>Plan</summary><pre id="plan"></pre></details>
-</div>
+  .progress-wrap { margin-bottom: 1rem; }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.875rem;
+    color: var(--muted);
+    margin-bottom: 0.375rem;
+  }
+  .progress-track {
+    height: 8px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    width: 0%;
+    transition: width 0.5s ease;
+  }
 
-<div id="approve" class="card" hidden style="border-color:var(--ac)">
-  <h2>Approval needed before PR</h2>
-  <b id="title"></b><p id="summary"></p>
-  <div id="risks"></div>
-  <h2 style="margin-top:14px">Files (<span id="count"></span>)</h2><div id="files"></div>
-  <label>Feedback (optional). Fill this in to ask for changes instead of approving</label>
-  <textarea id="fb" style="min-height:60px"></textarea>
-  <div class="row" style="margin-top:12px">
-    <button class="ok" id="yes">Approve &amp; create PR</button>
-    <button class="sec" id="revise">Request changes</button>
-    <button class="bad" id="no">Reject</button>
-  </div>
-</div>
-<div id="done" class="card" hidden></div>
+  #log {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.875rem;
+    background: #0b0f19;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 0.875rem;
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+  }
+  [data-theme=\"dark\"] #log { background: #020617; }
+  .ln { display: block; padding: 0.125rem 0; border-left: 3px solid transparent; }
+  .add { color: #22c55e; }
+  .del { color: #ef4444; }
+  .skip { color: var(--muted); }
 
-<details class="card" id="setup"><summary><b>Agents &amp; models</b> <span class="mut">(OpenRouter model + instructions per agent)</span></summary>
-  <datalist id="models"></datalist><div id="agents"></div>
-  <div class="row" style="margin-top:12px"><button id="save">Save agents</button><span id="saved" class="mut"></span></div>
-</details>
+  .diff {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 1rem;
+    background: var(--surface);
+  }
+  .diff pre { margin: 0; padding: 0.75rem; overflow-x: auto; }
+
+  .empty {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: var(--muted);
+  }
+  .empty h3 { color: var(--text); margin-bottom: 0.25rem; }
+
+  .agents-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 640px) {
+    .agents-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  }
+  .agent-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.875rem;
+    background: var(--bg);
+  }
+  .agent-card h4 { font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--text); }
+
+  .flex { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .flex > button { flex: 1 1 auto; }
+  @media (max-width: 640px) {
+    .container { padding: 1rem 0.75rem; }
+    header { padding: 0.6rem 0.75rem; }
+    .stepper { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .stepper::before { left: 1.75rem; right: 1.75rem; }
+    .flex > button { flex: 1 1 100%; }
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body data-theme=\"light\"><header>
+  <div class=\"header-inner\"><div class=\"brand\"><h1>AgentFlow</h1><p>Autonomous coding assistant</p></div><button class=\"theme-toggle\" id=\"theme-toggle\" aria-label=\"Toggle dark mode\">🌓</button></div>
+</header>
+
+<div class=\"container\"><section class=\"card\"><h2>Start a run</h2><div class=\"form-group\"><label for=\"repo\">Repository</label><input type=\"text\" id=\"repo\" placeholder=\"https://github.com/owner/repo\"></div><div class=\"form-group\"><label for=\"prompt\">Prompt</label><textarea id=\"prompt\" placeholder=\"What should I build?\"></textarea></div><button class=\"primary\" id=\"go\">Start run</button><div id=\"err\" class=\"err\"></div></section>
+
+<section class=\"card hidden\" id=\"run\"><div class=\"flex\" style=\"justify-content: space-between; align-items: center; margin-bottom: 0.75rem;\"><h2>Run status</h2><span id=\"status\" class=\"badge\">idle</span></div>
+
+<div class=\"stepper\"><div class=\"step\" id=\"step-requirements\"><div class=\"circle\">1</div><div class=\"label\">Requirements</div></div><div class=\"step\" id=\"step-plan\"><div class=\"circle\">2</div><div class=\"label\">Plan</div></div><div class=\"step\" id=\"step-code\"><div class=\"circle\">3</div><div class=\"label\">Code</div></div><div class=\"step\" id=\"step-review\"><div class=\"circle\">4</div><div class=\"label\">Review</div></div><div class=\"step\" id=\"step-approval\"><div class=\"circle\">5</div><div class=\"label\">Approval</div></div></div>
+
+<div class=\"progress-wrap\"><div class=\"progress-label\"><span id=\"progress-text\">0%</span><span id=\"progress-count\">0 / 5</span></div><div class=\"progress-track\"><div class=\"progress-fill\" id=\"progress-fill\"></div></div></div>
+
+<div id=\"log\" aria-label=\"Run log\"></div></section>
+
+<section class=\"card hidden\" id=\"reqs\"><h2>Requirements</h2><div id=\"title\"></div><div id=\"summary\"></div><div id=\"risks\"></div><div class=\"empty\" id=\"reqs-empty\" style=\"display:none:\"><h3>No requirements yet</h3><p>Requirements will appear once the requirements agent finishes.</p></div></section>
+
+<section class=\"card hidden\" id=\"plan\"><h2>Plan</h2><div id=\"count\"></div><div id=\"files\"></div><div class=\"empty\" id=\"plan-empty\" style=\"display:none:\"><h3>No plan yet</h3><p>The planner has not produced a plan yet.</p></div></section>
+
+<section class=\"card hidden\" id=\"approve\"><h2>Review & approve</h2><div class=\"diff\" id=\"fb\"></div><div class=\"empty\" id=\"approve-empty\" style=\"display:none:\"><h3>No changes to review</h3><p>Code changes will appear here once development is complete.</p></div><div class=\"flex\"><button class=\"primary\" id=\"yes\">Approve</button><button id=\"revise\">Request changes</button><button class=\"danger\" id=\"no\">Reject</button></div><button id=\"done\">I'm done</button></section>
+
+<section class=\"card\" id=\"setup\"><h2>Agents & models</h2><div class=\"agents-grid\" id=\"agent-list\"><div class=\"agent-card\"><h4>Developer</h4><label style=\"display:block;font-size:0.875rem;color:var(--muted);margin-bottom:0.25rem;\">Model</label><select id=\"models\"></select><label style=\"display:block;font-size:0.875rem;color:var(--muted);margin-bottom:0.25rem;margin-top:0.5rem;\">Instructions</label><textarea id=\"agents\" rows=\"3\" placeholder=\"Agent instructions...\"></textarea></div></div><div class=\"form-group\" style=\"margin-top: 1rem;\"><label for=\"saved\">Default model</label><select id=\"models-dup\" style=\"display:none;\"></select></div><div class=\"flex\"><button id=\"save\">Save settings</button><span id=\"saved\" style=\"color: var(--muted); font-size: 0.875rem;\"></span></div></section></div>
 
 <script>
-const RUN_ID_KEY = 'currentRunId';
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const api = async (url, method = 'GET', body) => {
-  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
-};
-let cfg, runId, timer;
+  const repo = document.getElementById('repo');
+  const prompt = document.getElementById('prompt');
+  const go = document.getElementById('go');
+  const err = document.getElementById('err');
+  const run = document.getElementById('run');
+  const status = document.getElementById('status');
+  const log = document.getElementById('log');
+  const reqs = document.getElementById('reqs');
+  const plan = document.getElementById('plan');
+  const approve = document.getElementById('approve');
+  const title = document.getElementById('title');
+  const summary = document.getElementById('summary');
+  const risks = document.getElementById('risks');
+  const count = document.getElementById('count');
+  const files = document.getElementById('files');
+  const fb = document.getElementById('fb');
+  const yes = document.getElementById('yes');
+  const revise = document.getElementById('revise');
+  const no = document.getElementById('no');
+  const done = document.getElementById('done');
+  const setup = document.getElementById('setup');
+  const models = document.getElementById('models');
+  const agents = document.getElementById('agents');
+  const save = document.getElementById('save');
+  const saved = document.getElementById('saved');
+  const themeToggle = document.getElementById('theme-toggle');
 
-function setCurrentRunId(id) {
-  runId = id;
-  try { localStorage.setItem(RUN_ID_KEY, id); } catch {}
-}
-function getCurrentRunId() {
-  try { return localStorage.getItem(RUN_ID_KEY); } catch { return null; }
-}
-
-function diffLines(oldLines, newLines) {
-  const m = oldLines.length, n = newLines.length;
-  if ((m + 1) * (n + 1) > 25000000) {
-    return newLines.map(line => ({ type: 'added', line }));
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('theme', theme);
+    themeToggle.textContent = theme === 'dark' ? '☀️' : '🌓';
   }
-  const stride = n + 1;
-  const dp = new Uint32Array((m + 1) * stride);
-  for (let i = 1; i <= m; i++) {
-    const base = i * stride;
-    const prev = base - stride;
-    const a = oldLines[i - 1];
-    for (let j = 1; j <= n; j++) {
-      dp[base + j] = (a === newLines[j - 1])
-        ? dp[prev + j - 1] + 1
-        : Math.max(dp[prev + j], dp[base + j - 1]);
+
+  const storedTheme = localStorage.getItem('theme');
+  if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    applyTheme('dark');
+  } else {
+    applyTheme('light');
+  }
+  themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.dataset.theme;
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+
+  const store = {
+    get(key, def) {
+      try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; }
+    },
+    set(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
+    }
+  };
+
+  async function api(path, { method = 'GET', body } = {}) {
+    const opts = { method, headers: {} };
+    if (body) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, opts);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  function diffLines(a, b) {
+    const oldLines = (a || '').split('\n');
+    const newLines = (b || '').split('\n');
+    const out = [];
+    const max = Math.max(oldLines.length, newLines.length);
+    for (let i = 0; i < max; i++) {
+      const o = oldLines[i] || '';
+      const n = newLines[i] || '';
+      if (o === n) out.push({ type: 'skip', line: o });
+      else if (!n) out.push({ type: 'del', line: o });
+      else if (!o) out.push({ type: 'add', line: n });
+      else { out.push({ type: 'del', line: o }); out.push({ type: 'add', line: n }); }
+    }
+    return out;
+  }
+
+  function renderDiff(container, lines) {
+    container.innerHTML = '';
+    const pre = document.createElement('pre');
+    for (const l of lines) {
+      const d = document.createElement('div');
+      d.className = 'ln ' + l.type;
+      d.textContent = l.line;
+      pre.appendChild(d);
+    }
+    container.appendChild(pre);
+  }
+
+  function appendLog(text) {
+    const line = document.createElement('div');
+    line.className = 'ln';
+    line.textContent = text;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function clearLog() { log.innerHTML = ''; }
+
+  function setStatus(text, kind) {
+    status.textContent = text;
+    status.className = 'badge';
+    if (kind) status.classList.add(kind);
+  }
+
+  function showSection(el) { el.classList.remove('hidden'); }
+  function hideSection(el) { el.classList.add('hidden'); }
+
+  function updateStepper(r) {
+    const steps = {
+      requirements: { el: document.getElementById('step-requirements'), runningLog: 'Requirements agent working', doneProp: 'requirements' },
+      plan: { el: document.getElementById('step-plan'), runningLog: 'Planner working', doneProp: 'plan' },
+      code: { el: document.getElementById('step-code'), runningLog: 'Developer', doneProp: 'changes' },
+      review: { el: document.getElementById('step-review'), runningLog: 'Reviewer checking', doneProp: 'review' },
+      approval: { el: document.getElementById('step-approval'), runningLog: null, doneProp: null }
+    };
+
+    const logText = log.textContent || '';
+    const statusVal = (r && r.status) || '';
+    const states = {};
+    let runningKey = null;
+
+    for (const [key, s] of Object.entries(steps)) {
+      if (key === 'approval') continue;
+      if (r && r[s.doneProp]) states[key] = 'done';
+      else if (logText.includes(s.runningLog)) {
+        states[key] = 'running';
+        runningKey = key;
+      } else states[key] = 'pending';
+    }
+
+    if (statusVal === 'done') states.approval = 'done';
+    else if (statusVal === 'awaiting_approval') states.approval = 'running';
+    else if (statusVal === 'rejected' || statusVal === 'failed') states.approval = 'failed';
+    else states.approval = 'pending';
+
+    if (statusVal === 'failed' && runningKey) states[runningKey] = 'failed';
+
+    for (const [key, s] of Object.entries(steps)) {
+      const el = s.el;
+      el.className = 'step';
+      if (states[key] === 'done') el.classList.add('done');
+      else if (states[key] === 'running') el.classList.add('running');
+      else if (states[key] === 'failed') el.classList.add('failed');
+    }
+
+    const doneCount = Object.values(states).filter(v => v === 'done').length;
+    const pct = Math.round((doneCount / 5) * 100);
+    const fill = document.getElementById('progress-fill');
+    const text = document.getElementById('progress-text');
+    const countEl = document.getElementById('progress-count');
+    fill.style.width = pct + '%';
+    text.textContent = pct + '%';
+    countEl.textContent = doneCount + ' / 5';
+  }
+
+  let pollTimer = null;
+  let currentRunId = null;
+
+  function poll(id) {
+    currentRunId = id;
+    showSection(run);
+    hideSection(reqs);
+    hideSection(plan);
+    hideSection(approve);
+    err.textContent = '';
+    clearLog();
+    tick();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(tick, 2000);
+  }
+
+  async function tick() {
+    if (!currentRunId) return;
+    try {
+      const r = await api('/run/' + currentRunId);
+      setStatus(r.status || 'idle', r.status);
+
+      if (r.log) {
+        const lines = r.log.split('\n');
+        log.innerHTML = '';
+        for (const ln2 of lines) {
+          const d = document.createElement('div');
+          d.className = 'ln';
+          d.textContent = ln2;
+          log.appendChild(d);
+        }
+        log.scrollTop = log.scrollHeight;
+      }
+
+      updateStepper(r);
+
+      if (r.requirements) {
+        showSection(reqs);
+        document.getElementById('reqs-empty').style.display = 'none';
+        title.textContent = r.requirements.title || '';
+        summary.textContent = r.requirements.summary || '';
+        risks.textContent = r.requirements.risks || '';
+      } else {
+        document.getElementById('reqs-empty').style.display = 'block';
+      }
+
+      if (r.plan) {
+        showSection(plan);
+        document.getElementById('plan-empty').style.display = 'none';
+        count.textContent = r.plan.count || '';
+        files.textContent = r.plan.files || '';
+      } else {
+        document.getElementById('plan-empty').style.display = 'block';
+      }
+
+      if (r.changes) {
+        showSection(approve);
+        document.getElementById('approve-empty').style.display = 'none';
+        renderDiff(fb, diffLines('', r.changes));
+      } else {
+        document.getElementById('approve-empty').style.display = 'block';
+      }
+
+      if (r.status === 'done' || r.status === 'failed') {
+        if (pollTimer) clearInterval(pollTimer);
+      }
+    } catch (e) {
+      err.textContent = e.message || 'Failed to load run';
     }
   }
-  const ops = [];
-  let i = m, j = n;
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
-      ops.push({ type: 'equal', line: oldLines[i - 1] }); i--; j--;
-    } else if (j > 0 && (i === 0 || dp[i * stride + j - 1] >= dp[(i - 1) * stride + j])) {
-      ops.push({ type: 'added', line: newLines[j - 1] }); j--;
-    } else {
-      ops.push({ type: 'removed', line: oldLines[i - 1] }); i--;
+
+  function act(action) {
+    if (!currentRunId) return;
+    return api('/act', { method: 'POST', body: { runId: currentRunId, action } }).then(() => tick());
+  }
+
+  go.addEventListener('click', async () => {
+    err.textContent = '';
+    try {
+      const res = await api('/run', { method: 'POST', body: { repo: repo.value, prompt: prompt.value } });
+      poll(res.id);
+      store.set('lastRun', res.id);
+    } catch (e) {
+      err.textContent = e.message || 'Failed to start run';
     }
-  }
-  ops.reverse();
-  return ops;
-}
+  });
 
-function collapseContext(ops, context = 3) {
-  const changed = ops.map((t, i) => t.type !== 'equal' ? i : -1).filter(i => i >= 0);
-  if (changed.length === 0) return ops.slice();
-  const groups = [];
-  for (const idx of changed) {
-    const g = groups[groups.length - 1];
-    if (g && idx - g.end - 1 <= 2 * context) g.end = idx;
-    else groups.push({ start: idx, end: idx });
-  }
-  const windows = groups.map(g => [Math.max(0, g.start - context), Math.min(ops.length - 1, g.end + context)]);
-  const merged = [];
-  for (const w of windows) {
-    const last = merged[merged.length - 1];
-    if (last && w[0] <= last[1] + 1) last[1] = Math.max(last[1], w[1]);
-    else merged.push([w[0], w[1]]);
-  }
-  const out = []; let omitted = 0;
-  const flush = () => { if (omitted) { out.push({ type: 'omitted', count: omitted }); omitted = 0; } };
-  for (let i = 0; i < ops.length; i++) {
-    const inWin = merged.some(([lo, hi]) => i >= lo && i <= hi);
-    if (inWin) { flush(); out.push(ops[i]); }
-    else if (ops[i].type === 'equal') { omitted++; }
-    else { flush(); out.push(ops[i]); }
-  }
-  flush();
-  return out;
-}
+  yes.addEventListener('click', () => act('approve'));
+  revise.addEventListener('click', () => act('revise'));
+  no.addEventListener('click', () => act('reject'));
 
-function renderDiff(path, original, newContent) {
-  const isNew = original === null || original === undefined;
-  const oldLines = isNew ? [] : String(original).split('\n');
-  const newLines = String(newContent ?? '').split('\n');
-  const ops = diffLines(oldLines, newLines);
-  const display = collapseContext(ops);
-  let oldLn = 0, newLn = 0, added = 0, removed = 0;
-  const rows = [];
-  for (const it of display) {
-    if (it.type === 'omitted') {
-      oldLn += it.count; newLn += it.count;
-      rows.push(`<tr class="diff-line omitted"><td class="diff-ln" colspan="3" style="text-align:center">… ${it.count} line${it.count !== 1 ? 's' : ''} omitted …</td></tr>`);
-      continue;
-    }
-    let oldNum = '', newNum = '';
-    if (it.type === 'equal') { oldNum = oldLn + 1; newNum = newLn + 1; oldLn++; newLn++; }
-    else if (it.type === 'removed') { oldNum = oldLn + 1; oldLn++; removed++; }
-    else { newNum = newLn + 1; newLn++; added++; }
-    rows.push(`<tr class="diff-line ${it.type}"><td class="diff-ln">${oldNum}</td><td class="diff-ln">${newNum}</td><td class="diff-cell"><span class="diff-marker" aria-hidden="true">${it.type === 'added' ? '+' : it.type === 'removed' ? '-' : ''}</span>${esc(it.line)}</td></tr>`);
-  }
-  const badge = isNew ? '<span class="mut">new file</span>' : `<span class="mut">+${added} −${removed}</span>`;
-  return `<details class="diff-file-block"><summary class="diff-header"><code>${esc(path)}</code> ${badge}</summary><div class="diff-wrap"><table class="diff-table"><colgroup><col class="diff-ln-col"><col class="diff-ln-col"><col></colgroup><tbody>${rows.join('')}</tbody></table></div></details>`;
-}
+  done.addEventListener('click', () => {
+    currentRunId = null;
+    hideSection(run);
+    hideSection(reqs);
+    hideSection(plan);
+    hideSection(approve);
+    if (pollTimer) clearInterval(pollTimer);
+  });
 
-(async () => {
-  cfg = await api('/api/config');
-  $('repo').value = cfg.repo;
-  $('agents').innerHTML = Object.entries(cfg.agents).map(([k, a]) => `
-    <div style="margin-top:14px"><b>${esc(a.label)}</b>
-    <label>Model</label><input data-k="${k}" data-f="model" list="models" value="${esc(a.model)}">
-    <label>Instructions</label><textarea data-k="${k}" data-f="instructions" style="min-height:120px">${esc(a.instructions)}</textarea></div>`).join('');
-  api('/api/models').then(m => $('models').innerHTML = m.map(x => `<option value="${esc(x)}">`).join(''));
-  const saved = getCurrentRunId();
-  if (saved) {
-    runId = saved;
-    $('run').hidden = false;
-    poll();
-  }
-})();
+  save.addEventListener('click', async () => {
+    const payload = { models: models.value, agents: agents.value };
+    store.set('settings', payload);
+    saved.textContent = 'Settings saved.';
+    setTimeout(() => { saved.textContent = ''; }, 2000);
+  });
 
-$('save').onclick = async () => {
-  document.querySelectorAll('#agents [data-k]').forEach(e => cfg.agents[e.dataset.k][e.dataset.f] = e.value);
-  cfg.repo = $('repo').value;
-  await api('/api/config', 'PUT', cfg); $('saved').textContent = 'Saved'; setTimeout(() => $('saved').textContent = '', 2000);
-};
-
-$('go').onclick = async () => {
-  $('err').textContent = '';
-  try {
-    cfg.repo = $('repo').value; api('/api/config', 'PUT', cfg);
-    ({ id: runId } = await api('/api/runs', 'POST', { repo: $('repo').value.trim(), prompt: $('prompt').value }));
-    setCurrentRunId(runId);
-    $('run').hidden = false; $('approve').hidden = true; $('done').hidden = true; poll();
-  } catch (e) { $('err').textContent = e.message; }
-};
-
-function poll() { clearInterval(timer); tick(); timer = setInterval(tick, 1500); }
-async function tick() {
-  try {
-    const r = await api('/api/runs/' + runId);
-    $('status').textContent = r.status.replace('_', ' ');
-    $('log').textContent = r.log.join('\n');
-    $('reqs').textContent = r.requirements || '…';
-    $('plan').textContent = r.plan ? JSON.stringify(r.plan, null, 2) : '…';
-    $('approve').hidden = r.status !== 'awaiting_approval';
-    if (r.status === 'awaiting_approval' && r.review) {
-      $('title').textContent = r.review.title; $('summary').textContent = r.review.summary;
-      $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + r.review.risks.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
-      $('count').textContent = r.changes.length;
-      $('files').innerHTML = r.changes.map(f => renderDiff(f.path, f.original_content, f.content)).join('');
-    }
-    if (['done', 'failed', 'rejected', 'cancelled', 'awaiting_approval'].includes(r.status)) clearInterval(timer);
-    if (r.status === 'done') { $('done').hidden = false; $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`; }
-  } catch (e) {
-    clearInterval(timer);
-    $('err').textContent = 'Run not found';
-  }
-}
-const act = (path, body) => async () => { $('approve').querySelectorAll('button').forEach(b => b.disabled = true);
-  try { await api(`/api/runs/${runId}/${path}`, 'POST', body?.()); } catch (e) { alert(e.message); }
-  $('approve').querySelectorAll('button').forEach(b => b.disabled = false); $('fb').value = ''; poll(); };
-$('yes').onclick = act('approve');
-$('no').onclick = act('reject', () => ({}));
-$('revise').onclick = () => $('fb').value.trim() ? act('reject', () => ({ feedback: $('fb').value }))() : alert('Write what to change first.');
-</script></body></html>
+  const lastRun = store.get('lastRun');
+  if (lastRun) poll(lastRun);
+</script>
+</body>
+</html>
