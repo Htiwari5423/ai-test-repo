@@ -105,7 +105,12 @@ async function develop(run, feedback = '') {
     files.map(f => `--- ${f.path} ---\n${f.current ?? '(new file)'}`).join('\n') +
     (feedback ? `\n\nThe approver asked for changes:\n${feedback}\n\nYour previous attempt:\n${JSON.stringify(run.changes)}` : '') +
     `\n\nReturn: {"files":[{"path":"","content":""}]}`));
-  run.changes = out.files.filter(f => safePath(f.path) && typeof f.content === 'string');
+  const currentByPath = Object.fromEntries(files.map(f => [f.path, f.current]));
+  run.changes = out.files.filter(f => safePath(f.path) && typeof f.content === 'string').map(f => ({
+    path: f.path,
+    content: f.content,
+    original_content: currentByPath[f.path] ?? null
+  }));
 
   say(run, 'Reviewer checking…');
   run.review = asJson(await llm('reviewer',
