@@ -1,82 +1,566 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Multi-AI Dev</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--bd:#ddd;--ac:#4f46e5;--card:#f6f6f8;--ok:#15803d;--bad:#b91c1c}
-@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#eee;--mut:#9a9a9a;--bd:#333;--ac:#818cf8;--card:#1f1f23;--ok:#4ade80;--bad:#f87171}}
-*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:960px;margin:0 auto;padding:20px}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}.mut{color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin:14px 0}
-input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px}
-textarea{min-height:90px;resize:vertical}label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-button{font:inherit;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;background:var(--ac);color:#fff}
-button.sec{background:transparent;color:var(--fg);border:1px solid var(--bd)}button.bad{background:var(--bad)}button.ok{background:var(--ok);color:#000}
-button:disabled{opacity:.5}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-pre{background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;font-size:12.5px;max-height:320px}
-.badge{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--bd);font-size:12px}
-details{margin:6px 0}summary{cursor:pointer}a{color:var(--ac)}
-.diff-file-block{margin:8px 0;border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:var(--card)}
-.diff-header{padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--card);font-size:12.5px;cursor:pointer;list-style:none}
-.diff-header code{font-size:12px;background:transparent;padding:0;color:inherit}
-.diff-wrap{overflow:auto;max-height:460px}
-table.diff-table{width:100%;border-collapse:collapse;table-layout:fixed}
-col.diff-ln-col{width:26px}
-.diff-ln{color:var(--mut);padding:0 6px;text-align:right;user-select:none;vertical-align:top;font-size:12px}
-.diff-line{display:table-row}
-.diff-cell{display:table-cell;padding:0 6px;white-space:pre-wrap;word-break:break-word;vertical-align:top;font-size:12.5px}
-.diff-line.context .diff-cell{opacity:.85}
-.diff-line.added .diff-cell{color:var(--ok);background:color-mix(in srgb, var(--ok) 14%, transparent);border-left:3px solid var(--ok)}
-.diff-line.removed .diff-cell{color:var(--bad);background:color-mix(in srgb, var(--bad) 14%, transparent);border-left:3px solid var(--bad)}
-.diff-marker{display:inline-block;min-width:12px;text-align:center;color:inherit}
-.diff-line.omitted td{color:var(--mut);text-align:center;padding:10px;font-size:12px;background:color-mix(in srgb, var(--fg) 6%, transparent)}
-</style></head><body>
-<h1>Multi-AI Dev</h1>
-<p class="mut">Requirements → Plan → Code → Review → your approval → Pull Request</p>
-
-<div class="card">
-  <h2>New task</h2>
-  <label>GitHub repo (owner/name)</label><input id="repo" placeholder="acme/my-app">
-  <label>What should be built or changed?</label><textarea id="prompt" placeholder="e.g. Add dark mode toggle that remembers the user's choice"></textarea>
-  <div class="row" style="margin-top:12px"><button id="go">Start</button><span id="err" style="color:var(--bad)"></span></div>
-</div>
-
-<div id="run" class="card" hidden>
-  <div class="row"><h2 style="margin:0">Progress</h2><span id="status" class="badge"></span></div>
-  <pre id="log"></pre>
-  <details><summary>Detailed requirements</summary><pre id="reqs"></pre></details>
-  <details><summary>Plan</summary><pre id="plan"></pre></details>
-</div>
-
-<div id="approve" class="card" hidden style="border-color:var(--ac)">
-  <h2>Approval needed before PR</h2>
-  <b id="title"></b><p id="summary"></p>
-  <div id="risks"></div>
-  <h2 style="margin-top:14px">Files (<span id="count"></span>)</h2><div id="files"></div>
-  <label>Feedback (optional). Fill this in to ask for changes instead of approving</label>
-  <textarea id="fb" style="min-height:60px"></textarea>
-  <div class="row" style="margin-top:12px">
-    <button class="ok" id="yes">Approve &amp; create PR</button>
-    <button class="sec" id="revise">Request changes</button>
-    <button class="bad" id="no">Reject</button>
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --mut: #6b6b6b;
+  --bd: #dddddd;
+  --ac: #4f46e5;
+  --ac-hover: #4338ca;
+  --card: #f6f6f8;
+  --ok: #15803d;
+  --bad: #b91c1c;
+  --warn: #b45309;
+  --ink: #1a1a1a;
+  --surface: #f6f6f8;
+  --border: #dddddd;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --radius: 10px;
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+[data-theme="dark"] {
+  --bg: #161618;
+  --fg: #eeeeee;
+  --mut: #9a9a9a;
+  --bd: #333333;
+  --ac: #818cf8;
+  --ac-hover: #a5b4fc;
+  --card: #1f1f23;
+  --ok: #4ade80;
+  --bad: #f87171;
+  --warn: #fbbf24;
+  --ink: #f3f4f6;
+  --surface: #1f1f23;
+  --border: #333333;
+  --shadow: 0 1px 3px rgba(0,0,0,0.35);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-tap-highlight-color: transparent; }
+body {
+  font: 15px/1.5 var(--font);
+  background: var(--bg);
+  color: var(--fg);
+  margin: 0;
+  padding: 0;
+}
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg);
+  border-bottom: 1px solid var(--bd);
+  box-shadow: var(--shadow);
+}
+.header-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+.app-name {
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.2px;
+}
+.theme-toggle, .nav-icon {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--fg);
+  font-size: 16px;
+  line-height: 1;
+}
+.theme-toggle:hover, .nav-icon:hover { background: #eaeaef; }
+[data-theme="dark"] .theme-toggle:hover, [data-theme="dark"] .nav-icon:hover { background: #2a2a2f; }
+.theme-toggle:focus-visible, .nav-icon:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+#toast {
+  position: fixed;
+  inset-inline: 20px;
+  bottom: 20px;
+  z-index: 50;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  transform: translateY(12px);
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#errorBanner {
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  color: var(--bad);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#errorBanner .dismiss {
+  background: transparent;
+  border: none;
+  color: var(--bad);
+  cursor: pointer;
+  padding: 4px;
+  margin-left: auto;
+  line-height: 1;
+}
+#errorBanner .dismiss:focus-visible { outline: 2px solid var(--bad); outline-offset: 2px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+.card h2, .card h3 { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+label { display: block; font-size: 13px; color: var(--mut); margin: 10px 0 4px; }
+input, textarea {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  padding: 8px;
+}
+textarea { min-height: 90px; resize: vertical; }
+button {
+  font: inherit;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+  background: var(--ac);
+  color: #fff;
+}
+button:hover:not(:disabled) { background: var(--ac-hover); }
+button.sec { background: transparent; color: var(--fg); border: 1px solid var(--bd); }
+button.sec:hover:not(:disabled) { background: var(--card); }
+button.bad { background: var(--bad); }
+button.ok { background: var(--ok); color: #000; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mut { color: var(--mut); }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--bd);
+  font-size: 12px;
+  background: var(--bg);
+}
+/* Empty state */
+#emptyIllustration { font-size: 36px; line-height: 1; margin-bottom: 10px; }
+/* Stepper */
+.stepper { margin: 4px 0; }
+.stage-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.stage-list::-webkit-scrollbar { height: 6px; }
+.stage-list::-webkit-scrollbar-thumb { background: var(--bd); border-radius: 4px; }
+.stage {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+}
+.stage-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--bd);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: var(--mut);
+  background: var(--bg);
+}
+.stage.pending .stage-icon {}
+.stage.running .stage-icon {
+  border-color: var(--ac);
+  color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 12%, transparent);
+}
+.stage.done .stage-icon {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.stage.failed .stage-icon {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.stage-label {
+  font-size: 11px;
+  text-align: center;
+  color: var(--mut);
+  line-height: 1.2;
+}
+.stage.done .stage-label { color: var(--fg); font-weight: 600; }
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.progress-track {
+  height: 6px;
+  background: var(--bd);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+#progressBar {
+  height: 100%;
+  background: var(--ac);
+  width: 0%;
+  transition: width 0.3s ease;
+}
+.progress-text { font-size: 12px; color: var(--mut); margin-top: 6px; text-align: center; }
+/* Run header */
+.run-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.run-meta { display: flex; align-items: center; gap: 10px; }
+#elapsedTimer {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+/* Agents */
+.agents-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.agent-card {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.agent-card .name { font-weight: 700; font-size: 14px; }
+.agent-card .model { font-size: 12px; color: var(--mut); font-family: var(--mono); }
+.agent-card .meta { font-size: 12px; color: var(--mut); display: flex; gap: 10px; flex-wrap: wrap; }
+/* Log */
+.log-card { margin: 0; }
+#log {
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  padding: 10px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  max-height: 320px;
+  margin: 0;
+}
+/* Approval */
+.approval-card {
+  border: 2px solid var(--ac);
+  background: color-mix(in srgb, var(--ac) 8%, transparent);
+  border-radius: var(--radius);
+}
+.approval-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.approval-badge {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 40%, transparent);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+#title { font-weight: 700; font-size: 15px; display: block; margin-bottom: 2px; }
+#summary { margin: 6px 0; }
+#risks { margin: 10px 0; }
+#files { display: flex; flex-direction: column; gap: 6px; }
+/* Diff (preserved from original) */
+.diff-file-block { margin: 8px 0; border: 1px solid var(--bd); border-radius: 6px; overflow: hidden; background: var(--card); }
+.diff-header { padding: 6px 10px; border-bottom: 1px solid var(--bd); background: var(--card); font-size: 12.5px; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.diff-header code { font-size: 12px; background: transparent; padding: 0; color: inherit; flex: 1; }
+.diff-wrap { overflow: auto; max-height: 460px; }
+table.diff-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+col.diff-ln-col { width: 26px; }
+.diff-ln { color: var(--mut); padding: 0 6px; text-align: right; user-select: none; vertical-align: top; font-size: 12px; }
+.diff-line { display: table-row; }
+.diff-cell { display: table-cell; padding: 0 6px; white-space: pre-wrap; word-break: break-word; vertical-align: top; font-size: 12.5px; }
+.diff-line.context .diff-cell { opacity: 0.85; }
+.diff-line.added .diff-cell { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border-left: 3px solid var(--ok); }
+.diff-line.removed .diff-cell { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); border-left: 3px solid var(--bad); }
+.diff-marker { display: inline-block; min-width: 12px; text-align: center; color: inherit; }
+.diff-line.omitted td { color: var(--mut); text-align: center; padding: 10px; font-size: 12px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+/* Done */
+#done { font-size: 14px; }
+/* Drawer */
+.drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.28s ease;
+}
+.drawer.open { opacity: 1; pointer-events: auto; visibility: visible; }
+.drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(2px);
+}
+.drawer-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(400px, 92vw);
+  max-height: 100vh;
+  background: var(--bg);
+  border-left: 1px solid var(--bd);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(120%);
+  transition: transform 0.28s ease;
+}
+.drawer.open .drawer-panel { transform: translateX(0); }
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--bd);
+  background: var(--card);
+}
+.drawer-header h2 { margin: 0; font-size: 17px; }
+.drawer-close {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: var(--mut);
+  cursor: pointer;
+  line-height: 1;
+}
+.drawer-close:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.drawer-body { padding: 18px; overflow-y: auto; flex: 1; }
+/* Responsive */
+@media (max-width: 640px) {
+  .container { padding: 16px 16px; }
+  .header-inner { padding: 10px 16px; gap: 10px; }
+  .stage-list { gap: 6px; }
+  .stage { min-width: 64px; }
+  .stage-icon { width: 28px; height: 28px; font-size: 12px; }
+  .drawer-panel { width: 100vw; }
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="header-inner">
+    <span class="app-name">Multi-AI Dev</span>
+    <div class="row" style="gap:8px; background:none; padding:0; border:none; box-shadow:none;">
+      <button id="themeToggle" class="theme-toggle" aria-label="Toggle dark mode" aria-pressed="false">📝</button>
+      <button id="openDrawer" class="nav-icon" aria-label="Open settings">⚙️</button>
+    </div>
   </div>
-</div>
-<div id="done" class="card" hidden></div>
+</header>
 
-<details class="card" id="setup"><summary><b>Agents &amp; models</b> <span class="mut">(OpenRouter model + instructions per agent)</span></summary>
-  <datalist id="models"></datalist><div id="agents"></div>
-  <div class="row" style="margin-top:12px"><button id="save">Save agents</button><span id="saved" class="mut"></span></div>
-</details>
+<div id="toast" role="alert" aria-live="assertive" class="hidden"></div>
+<div id="errorBanner" role="alert" aria-live="assertive" class="hidden">
+  <span id="errorMsg"></span>
+  <button id="errorDismiss" class="dismiss" aria-label="Dismiss error">×</button>
+</div>
+
+<main class="container">
+  <section id="emptyState" class="card">
+    <div id="emptyIllustration">🚀</div>
+    <h2>No active run</h2>
+    <p class="mut">Create a new task and start a run to watch agents work through requirements, planning, code, review, and approval.</p>
+    <form id="newTaskForm">
+      <label>GitHub repo (owner/name)</label>
+      <input id="repo" placeholder="acme/my-app">
+      <label>What should be built or changed?</label>
+      <textarea id="prompt" placeholder="e.g. Add dark mode toggle that remembers the user's choice"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button id="go" type="button">Start run</button>
+        <span id="err" style="color:var(--bad); margin-left:8px;"></span>
+      </div>
+    </form>
+  </section>
+
+  <section id="runView" class="hidden">
+    <div class="run-head">
+      <h2>Run progress</h2>
+      <div class="run-meta">
+        <span id="status" class="badge">—</span>
+        <span id="elapsedTimer" class="badge">00:00</span>
+        <button id="cancelRun" class="bad">Cancel</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stepper">
+        <ol class="stage-list" id="stageList"></ol>
+        <div class="progress-track"><div id="progressBar"></div></div>
+        <div class="progress-text" id="progressText">0% complete</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Agents</h3>
+      <div class="agents-grid" id="agentsGrid"></div>
+    </div>
+
+    <div class="card log-card">
+      <h3>Log</h3>
+      <pre id="log" aria-live="polite"></pre>
+    </div>
+
+    <details class="card" style="margin-top:0;">
+      <summary style="cursor:pointer; font-weight:700; font-size:14px;">Detailed requirements</summary>
+      <pre id="reqs" style="margin:8px 0 0; background:var(--bg); border:1px solid var(--bd); border-radius:6px; padding:10px; overflow:auto; white-space:pre-wrap; font-family:var(--mono); font-size:12.5px; max-height:200px;">…</pre>
+    </details>
+    <details class="card" style="margin-top:0;">
+      <summary style="cursor:pointer; font-weight:700; font-size:14px;">Plan</summary>
+      <pre id="plan" style="margin:8px 0 0; background:var(--bg); border:1px solid var(--bd); border-radius:6px; padding:10px; overflow:auto; white-space:pre-wrap; font-family:var(--mono); font-size:12.5px; max-height:200px;">…</pre>
+    </details>
+
+    <div id="approvalCard" class="card approval-card hidden" aria-label="Approval needed before PR">
+      <div class="approval-header">
+        <div class="approval-badge" aria-hidden="true"></div>
+        <h3 style="margin:0">Approval needed before PR</h3>
+      </div>
+      <b id="title"></b>
+      <p id="summary"></p>
+      <div id="risks"></div>
+      <h3 style="margin-top:14px">Files (<span id="count">0</span>)</h3>
+      <div id="files"></div>
+      <button id="copySummary" style="margin:8px 0; padding:6px 12px; font-size:12px;">Copy summary</button>
+      <label>Feedback (optional). Fill this in to ask for changes instead of approving</label>
+      <textarea id="fb" style="min-height:60px"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="ok" id="yes">Approve & create PR</button>
+        <button class="sec" id="revise">Request changes</button>
+        <button class="bad" id="no">Reject</button>
+      </div>
+    </div>
+
+    <div id="done" class="card hidden"></div>
+  </section>
+</main>
+
+<aside id="settingsDrawer" class="drawer">
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <div class="drawer-panel">
+    <div class="drawer-header">
+      <h2>Agents & models</h2>
+      <button id="closeDrawer" class="drawer-close" aria-label="Close settings">×</button>
+    </div>
+    <div class="drawer-body">
+      <p class="mut" style="font-size:12px; margin:0 0 14px;">OpenRouter model + instructions per agent</p>
+      <datalist id="models"></datalist>
+      <div id="agents"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="save">Save agents</button>
+        <span id="saved" class="mut"></span>
+      </div>
+    </div>
+  </div>
+</aside>
 
 <script>
 const RUN_ID_KEY = 'currentRunId';
+const START_TIME_KEY = 'runStartTime';
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&#39;'}[c]));
 const api = async (url, method = 'GET', body) => {
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
 };
-let cfg, runId, timer;
+let cfg, runId, timer, timerInterval, runStartTime;
 
+/* ---------- Theme ---------- */
+function initTheme() {
+  const saved = localStorage.getItem('theme');
+  const osDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = saved || (osDark ? 'dark' : 'light');
+  setTheme(theme);
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('theme', theme);
+  const btn = $('themeToggle');
+  btn.textContent = theme === 'dark' ? '📝' : '📝';
+  btn.setAttribute('aria-pressed', theme === 'dark');
+}
+$('themeToggle').onclick = () => {
+  const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(cur);
+};
+
+/* ---------- Drawer ---------- */
+function openDrawer() {
+  $('settingsDrawer').classList.add('open');
+  $('closeDrawer').focus();
+}
+function closeDrawer() {
+  $('settingsDrawer').classList.remove('open');
+}
+$('openDrawer').onclick = openDrawer;
+$('closeDrawer').onclick = closeDrawer;
+$('drawerBackdrop').onclick = closeDrawer;
+$('settingsDrawer').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+
+/* ---------- Run id ---------- */
 function setCurrentRunId(id) {
   runId = id;
   try { localStorage.setItem(RUN_ID_KEY, id); } catch {}
@@ -85,6 +569,7 @@ function getCurrentRunId() {
   try { return localStorage.getItem(RUN_ID_KEY); } catch { return null; }
 }
 
+/* ---------- Diff (preserved from original) ---------- */
 function diffLines(oldLines, newLines) {
   const m = oldLines.length, n = newLines.length;
   if ((m + 1) * (n + 1) > 25000000) {
@@ -169,7 +654,220 @@ function renderDiff(path, original, newContent) {
   return `<details class="diff-file-block"><summary class="diff-header"><code>${esc(path)}</code> ${badge}</summary><div class="diff-wrap"><table class="diff-table"><colgroup><col class="diff-ln-col"><col class="diff-ln-col"><col></colgroup><tbody>${rows.join('')}</tbody></table></div></details>`;
 }
 
+/* ---------- UI helpers ---------- */
+function showToast(msg, ms = 4000) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.classList.add('hidden'), 200); }, ms);
+}
+function showError(msg) {
+  const b = $('errorBanner');
+  $('errorMsg').textContent = msg;
+  b.classList.remove('hidden');
+}
+function hideError() { $('errorBanner').classList.add('hidden'); }
+$('errorDismiss').onclick = hideError;
+
+function formatDuration(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+/* ---------- Stepper ---------- */
+const STAGE_NAMES = ['Requirements', 'Plan', 'Code', 'Review', 'Approval'];
+function stageIconHtml(status) {
+  if (status === 'running') return '<span class="spinner" aria-hidden="true"></span>';
+  if (status === 'done') return '<span aria-hidden="true">✓</span>';
+  if (status === 'failed') return '<span aria-hidden="true">✗</span>';
+  return '<span aria-hidden="true">○</span>';
+}
+function stageStatusFor(name, run) {
+  if (!run) return 'pending';
+  if (Array.isArray(run.stages)) {
+    const s = run.stages.find(x => String(x.name || '').toLowerCase() === name.toLowerCase());
+    return s ? (s.status || 'pending') : 'pending';
+  }
+  const status = String(run.status || 'pending').toLowerCase();
+  const order = ['requirements','plan','code','review','approval'];
+  const idx = order.indexOf(name.toLowerCase());
+  if (status === 'done') return 'done';
+  if (status === 'failed' || status === 'rejected' || status === 'cancelled') return 'pending';
+  if (status === 'awaiting_approval') return idx < 4 ? 'done' : 'pending';
+  if (status === 'running' || status === 'started') return idx === 0 ? 'running' : 'pending';
+  return 'pending';
+}
+function renderStepper(run) {
+  const list = $('stageList');
+  let doneCount = 0;
+  list.innerHTML = STAGE_NAMES.map((name, i) => {
+    const status = stageStatusFor(name, run);
+    if (status === 'done') doneCount++;
+    return `<li class="stage ${status}" id="stage-${i}">
+      <div class="stage-icon">${stageIconHtml(status)}</div>
+      <div class="stage-label">${name}</div>
+    </li>`;
+  }).join('');
+  const pct = Math.round((doneCount / STAGE_NAMES.length) * 100);
+  $('progressBar').style.width = pct + '%';
+  $('progressText').textContent = pct + '% complete';
+}
+
+/* ---------- Agents ---------- */
+function renderAgents(run) {
+  const grid = $('agentsGrid');
+  const agents = run && run.agents;
+  if (!agents) { grid.innerHTML = ''; return; }
+  const entries = Array.isArray(agents) ? agents : Object.entries(agents).map(([k, a]) => ({ key: k, ...a }));
+  grid.innerHTML = entries.map(a => {
+    const dur = a.duration != null ? formatDuration(a.duration) : (runStartTime ? formatDuration(Math.floor((Date.now() - runStartTime) / 1000)) : '00:00');
+    const tokens = a.tokens || {};
+    return `<div class="agent-card">
+      <div class="name">${esc(a.name || a.label || 'Agent')}</div>
+      <div class="model">${esc(a.model || '—')}</div>
+      <div class="meta">
+        <span class="badge">${esc(a.status || '—')}</span>
+        <span>${esc(dur)}</span>
+        <span>📝 ${esc(tokens.input ?? 0)} / ${esc(tokens.output ?? 0)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- Timer ---------- */
+function startTimer() {
+  runStartTime = Date.now();
+  try { localStorage.setItem(START_TIME_KEY, String(runStartTime)); } catch {}
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!runStartTime) return;
+    $('elapsedTimer').textContent = formatDuration(Math.floor((Date.now() - runStartTime) / 1000));
+  }, 1000);
+}
+function stopTimer() { clearInterval(timerInterval); }
+
+/* ---------- Polling ---------- */
+function poll() { clearInterval(timer); tick(); timer = setInterval(tick, 1500); }
+async function tick() {
+  try {
+    const r = await api('/api/runs/' + runId);
+    hideError();
+    const statusEl = $('status');
+    if (statusEl) statusEl.textContent = (r.status || '').replace('_', ' ');
+    $('log').textContent = (r.log || []).join('\n');
+    $('log').scrollTop = $('log').scrollHeight;
+    $('reqs').textContent = r.requirements || '…';
+    $('plan').textContent = r.plan ? JSON.stringify(r.plan, null, 2) : '…';
+    renderStepper(r);
+    renderAgents(r);
+
+    const awaiting = r.status === 'awaiting_approval';
+    $('approvalCard').hidden = !awaiting;
+    if (awaiting && r.review) {
+      $('title').textContent = r.review.title || '';
+      $('summary').textContent = r.review.summary || '';
+      $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + (r.review.risks || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
+      $('count').textContent = r.changes ? r.changes.length : 0;
+      $('files').innerHTML = (r.changes || []).map(f => renderDiff(f.path, f.original_content, f.content)).join('');
+      showToast('Approval needed: ' + esc(r.review.title || ''));
+      notifyApproval('Multi-AI Dev: Approval needed', r.review.title || 'A pull request needs your review');
+    }
+
+    const terminal = ['done','failed','rejected','cancelled','awaiting_approval'].includes(r.status);
+    if (terminal) stopTimer();
+    if (r.status === 'done') {
+      $('done').hidden = false;
+      $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`;
+    }
+  } catch (e) {
+    clearInterval(timer);
+    stopTimer();
+    showError(e.message || 'Run not found');
+  }
+}
+
+function notifyApproval(title, body) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(p => { if (p === 'granted') new Notification(title, { body }); });
+  }
+}
+
+/* ---------- Actions ---------- */
+$('go').onclick = async () => {
+  $('err').textContent = '';
+  hideError();
+  try {
+    cfg.repo = $('repo').value;
+    await api('/api/config', 'PUT', cfg);
+    const res = await api('/api/runs', 'POST', { repo: $('repo').value.trim(), prompt: $('prompt').value });
+    runId = res.id;
+    setCurrentRunId(runId);
+    startTimer();
+    $('emptyState').hidden = true;
+    $('runView').hidden = false;
+    $('approve').hidden = true;
+    $('done').hidden = true;
+    poll();
+  } catch (e) {
+    $('err').textContent = e.message;
+    showError(e.message);
+  }
+};
+
+$('cancelRun').onclick = async () => {
+  if (!runId) return;
+  if (!confirm('Cancel this run?')) return;
+  try {
+    await api(`/api/runs/${runId}/cancel`, 'POST');
+    showToast('Cancellation requested');
+  } catch (e) { showError(e.message || 'Cancel failed'); }
+};
+
+$('copySummary').onclick = async () => {
+  const text = `${$('title').textContent}\n${$('summary').textContent}\n`;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Summary copied to clipboard');
+  } catch { showError('Copy failed'); }
+};
+
+const act = (path, body) => async () => {
+  const buttons = $('approvalCard').querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  try {
+    await api(`/api/runs/${runId}/${path}`, 'POST', body ? body() : undefined);
+  } catch (e) {
+    showError(e.message || 'Action failed');
+    alert(e.message);
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+  }
+  $('fb').value = '';
+  poll();
+};
+$('yes').onclick = act('approve');
+$('no').onclick = act('reject', () => ({}));
+$('revise').onclick = () => {
+  if (!$('fb').value.trim()) { showError('Write what to change first.'); return; }
+  act('reject', () => ({ feedback: $('fb').value }))();
+};
+
+$('save').onclick = async () => {
+  document.querySelectorAll('#agents [data-k]').forEach(e => cfg.agents[e.dataset.k][e.dataset.f] = e.value);
+  cfg.repo = $('repo').value;
+  await api('/api/config', 'PUT', cfg);
+  $('saved').textContent = 'Saved';
+  setTimeout(() => { $('saved').textContent = ''; }, 2000);
+};
+
+/* ---------- Boot ---------- */
 (async () => {
+  initTheme();
   cfg = await api('/api/config');
   $('repo').value = cfg.repo;
   $('agents').innerHTML = Object.entries(cfg.agents).map(([k, a]) => `
@@ -180,53 +878,14 @@ function renderDiff(path, original, newContent) {
   const saved = getCurrentRunId();
   if (saved) {
     runId = saved;
-    $('run').hidden = false;
+    const savedStart = localStorage.getItem(START_TIME_KEY);
+    runStartTime = savedStart ? Number(savedStart) : Date.now();
+    $('emptyState').hidden = true;
+    $('runView').hidden = false;
+    startTimer();
     poll();
   }
 })();
-
-$('save').onclick = async () => {
-  document.querySelectorAll('#agents [data-k]').forEach(e => cfg.agents[e.dataset.k][e.dataset.f] = e.value);
-  cfg.repo = $('repo').value;
-  await api('/api/config', 'PUT', cfg); $('saved').textContent = 'Saved'; setTimeout(() => $('saved').textContent = '', 2000);
-};
-
-$('go').onclick = async () => {
-  $('err').textContent = '';
-  try {
-    cfg.repo = $('repo').value; api('/api/config', 'PUT', cfg);
-    ({ id: runId } = await api('/api/runs', 'POST', { repo: $('repo').value.trim(), prompt: $('prompt').value }));
-    setCurrentRunId(runId);
-    $('run').hidden = false; $('approve').hidden = true; $('done').hidden = true; poll();
-  } catch (e) { $('err').textContent = e.message; }
-};
-
-function poll() { clearInterval(timer); tick(); timer = setInterval(tick, 1500); }
-async function tick() {
-  try {
-    const r = await api('/api/runs/' + runId);
-    $('status').textContent = r.status.replace('_', ' ');
-    $('log').textContent = r.log.join('\n');
-    $('reqs').textContent = r.requirements || '…';
-    $('plan').textContent = r.plan ? JSON.stringify(r.plan, null, 2) : '…';
-    $('approve').hidden = r.status !== 'awaiting_approval';
-    if (r.status === 'awaiting_approval' && r.review) {
-      $('title').textContent = r.review.title; $('summary').textContent = r.review.summary;
-      $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + r.review.risks.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
-      $('count').textContent = r.changes.length;
-      $('files').innerHTML = r.changes.map(f => renderDiff(f.path, f.original_content, f.content)).join('');
-    }
-    if (['done', 'failed', 'rejected', 'cancelled', 'awaiting_approval'].includes(r.status)) clearInterval(timer);
-    if (r.status === 'done') { $('done').hidden = false; $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`; }
-  } catch (e) {
-    clearInterval(timer);
-    $('err').textContent = 'Run not found';
-  }
-}
-const act = (path, body) => async () => { $('approve').querySelectorAll('button').forEach(b => b.disabled = true);
-  try { await api(`/api/runs/${runId}/${path}`, 'POST', body?.()); } catch (e) { alert(e.message); }
-  $('approve').querySelectorAll('button').forEach(b => b.disabled = false); $('fb').value = ''; poll(); };
-$('yes').onclick = act('approve');
-$('no').onclick = act('reject', () => ({}));
-$('revise').onclick = () => $('fb').value.trim() ? act('reject', () => ({ feedback: $('fb').value }))() : alert('Write what to change first.');
-</script></body></html>
+</script>
+</body>
+</html>
