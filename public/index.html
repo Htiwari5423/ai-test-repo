@@ -15,6 +15,20 @@ button:disabled{opacity:.5}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:
 pre{background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;font-size:12.5px;max-height:320px}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--bd);font-size:12px}
 details{margin:6px 0}summary{cursor:pointer}a{color:var(--ac)}
+.diff-file-block{margin:8px 0;border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:var(--card)}
+.diff-header{padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--card);font-size:12.5px;cursor:pointer;list-style:none}
+.diff-header code{font-size:12px;background:transparent;padding:0;color:inherit}
+.diff-wrap{overflow:auto;max-height:460px}
+table.diff-table{width:100%;border-collapse:collapse;table-layout:fixed}
+col.diff-ln-col{width:26px}
+.diff-ln{color:var(--mut);padding:0 6px;text-align:right;user-select:none;vertical-align:top;font-size:12px}
+.diff-line{display:table-row}
+.diff-cell{display:table-cell;padding:0 6px;white-space:pre-wrap;word-break:break-word;vertical-align:top;font-size:12.5px}
+.diff-line.context .diff-cell{opacity:.85}
+.diff-line.added .diff-cell{color:var(--ok);background:color-mix(in srgb, var(--ok) 14%, transparent);border-left:3px solid var(--ok)}
+.diff-line.removed .diff-cell{color:var(--bad);background:color-mix(in srgb, var(--bad) 14%, transparent);border-left:3px solid var(--bad)}
+.diff-marker{display:inline-block;min-width:12px;text-align:center;color:inherit}
+.diff-line.omitted td{color:var(--mut);text-align:center;padding:10px;font-size:12px;background:color-mix(in srgb, var(--fg) 6%, transparent)}
 </style></head><body>
 <h1>Multi-AI Dev</h1>
 <p class="mut">Requirements → Plan → Code → Review → your approval → Pull Request</p>
@@ -62,6 +76,90 @@ const api = async (url, method = 'GET', body) => {
 };
 let cfg, runId, timer;
 
+function diffLines(oldLines, newLines) {
+  const m = oldLines.length, n = newLines.length;
+  if ((m + 1) * (n + 1) > 25000000) {
+    return newLines.map(line => ({ type: 'added', line }));
+  }
+  const stride = n + 1;
+  const dp = new Uint32Array((m + 1) * stride);
+  for (let i = 1; i <= m; i++) {
+    const base = i * stride;
+    const prev = base - stride;
+    const a = oldLines[i - 1];
+    for (let j = 1; j <= n; j++) {
+      dp[base + j] = (a === newLines[j - 1])
+        ? dp[prev + j - 1] + 1
+        : Math.max(dp[prev + j], dp[base + j - 1]);
+    }
+  }
+  const ops = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
+      ops.push({ type: 'equal', line: oldLines[i - 1] }); i--; j--;
+    } else if (j > 0 && (i === 0 || dp[i * stride + j - 1] >= dp[(i - 1) * stride + j])) {
+      ops.push({ type: 'added', line: newLines[j - 1] }); j--;
+    } else {
+      ops.push({ type: 'removed', line: oldLines[i - 1] }); i--;
+    }
+  }
+  ops.reverse();
+  return ops;
+}
+
+function collapseContext(ops, context = 3) {
+  const changed = ops.map((t, i) => t.type !== 'equal' ? i : -1).filter(i => i >= 0);
+  if (changed.length === 0) return ops.slice();
+  const groups = [];
+  for (const idx of changed) {
+    const g = groups[groups.length - 1];
+    if (g && idx - g.end - 1 <= 2 * context) g.end = idx;
+    else groups.push({ start: idx, end: idx });
+  }
+  const windows = groups.map(g => [Math.max(0, g.start - context), Math.min(ops.length - 1, g.end + context)]);
+  const merged = [];
+  for (const w of windows) {
+    const last = merged[merged.length - 1];
+    if (last && w[0] <= last[1] + 1) last[1] = Math.max(last[1], w[1]);
+    else merged.push([w[0], w[1]]);
+  }
+  const out = []; let omitted = 0;
+  const flush = () => { if (omitted) { out.push({ type: 'omitted', count: omitted }); omitted = 0; } };
+  for (let i = 0; i < ops.length; i++) {
+    const inWin = merged.some(([lo, hi]) => i >= lo && i <= hi);
+    if (inWin) { flush(); out.push(ops[i]); }
+    else if (ops[i].type === 'equal') { omitted++; }
+    else { flush(); out.push(ops[i]); }
+  }
+  flush();
+  return out;
+}
+
+function renderDiff(path, original, newContent) {
+  const isNew = original === null || original === undefined;
+  const oldLines = isNew ? [] : String(original).split('\n');
+  const newLines = String(newContent ?? '').split('\n');
+  const ops = diffLines(oldLines, newLines);
+  const display = collapseContext(ops);
+  let oldLn = 0, newLn = 0, added = 0, removed = 0;
+  const rows = [];
+  for (const it of display) {
+    if (it.type === 'omitted') {
+      oldLn += it.count; newLn += it.count;
+      rows.push(`<tr class="diff-line omitted"><td class="diff-ln" colspan="3" style="text-align:center">… ${it.count} line${it.count !== 1 ? 's' : ''} omitted …</td></tr>`);
+      continue;
+    }
+    let oldNum = '', newNum = '';
+    if (it.type === 'equal') { oldNum = oldLn + 1; newNum = newLn + 1; oldLn++; newLn++; }
+    else if (it.type === 'removed') { oldNum = oldLn + 1; oldLn++; removed++; }
+    else { newNum = newLn + 1; newLn++; added++; }
+    rows.push(`<tr class="diff-line ${it.type}"><td class="diff-ln">${oldNum}</td><td class="diff-ln">${newNum}</td><td class="diff-cell"><span class="diff-marker" aria-hidden="true">${it.type === 'added' ? '+' : it.type === 'removed' ? '-' : ''}</span>${esc(it.line)}</td></tr>`);
+  }
+  const badge = isNew ? '<span class="mut">new file</span>' : `<span class="mut">+${added} −${removed}</span>`;
+  return `<details class="diff-file-block"><summary class="diff-header"><code>${esc(path)}</code> ${badge}</summary><div class="diff-wrap"><table class="diff-table"><colgroup><col class="diff-ln-col"><col class="diff-ln-col"><col></colgroup><tbody>${rows.join('')}</tbody></table></div></details>`;
+}
+
 (async () => {
   cfg = await api('/api/config');
   $('repo').value = cfg.repo;
@@ -99,7 +197,7 @@ async function tick() {
     $('title').textContent = r.review.title; $('summary').textContent = r.review.summary;
     $('risks').innerHTML = (r.review.risks || []).length ? '<b>Risks</b><ul>' + r.review.risks.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
     $('count').textContent = r.changes.length;
-    $('files').innerHTML = r.changes.map(f => `<details><summary><code>${esc(f.path)}</code></summary><pre>${esc(f.content)}</pre></details>`).join('');
+    $('files').innerHTML = r.changes.map(f => renderDiff(f.path, f.original_content, f.content)).join('');
   }
   if (['done', 'failed', 'rejected', 'awaiting_approval'].includes(r.status)) clearInterval(timer);
   if (r.status === 'done') { $('done').hidden = false; $('done').innerHTML = `✅ Pull request created: <a href="${esc(r.prUrl)}" target="_blank" rel="noopener">${esc(r.prUrl)}</a>`; }
