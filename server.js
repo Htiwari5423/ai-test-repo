@@ -2,10 +2,12 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 
 const { OPENROUTER_API_KEY, GITHUB_TOKEN, PORT = 3000 } = process.env;
 const app = express();
+export { app };
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static('public'));
 
@@ -285,4 +287,8 @@ app.post('/api/runs/:id/reject', (req, res) => {
   res.json({ ok: true });
 });
 
-app.listen(PORT, () => console.log(`Multi-AI Dev running at http://localhost:${PORT}`));
+app.get('/health', (_, res) => res.status(200).json({ status: 'ok' }));
+
+if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  app.listen(PORT, () => console.log(`Multi-AI Dev running at http://localhost:${PORT}`));
+}
